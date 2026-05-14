@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>News Analyser — Powered by Claude</title>
+
+  <style>
+    /* ── Reset ────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Base ─────────────────────────────────────────────── */
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0b0e18;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── Header ───────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #131929, #0f1825);
+      border-bottom: 1px solid #1e293b;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #f6ad55, #ed8936);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.3px;
+    }
+
+    .logo h1 span { color: #f6ad55; }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #today-date {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    .claude-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      background: linear-gradient(135deg, #7c3aed22, #7c3aed44);
+      border: 1px solid #7c3aed66;
+      color: #a78bfa;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Page layout ──────────────────────────────────────── */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 32px;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    /* ── Section labels ───────────────────────────────────── */
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+
+    .section-label .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+
+    /* ── Loading state ────────────────────────────────────── */
+    .loading-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 60px 0;
+      color: #475569;
+    }
+
+    .loading-wrap p { font-size: 0.85rem; }
+
+    .spinner-ring {
+      width: 40px; height: 40px;
+      border: 3px solid #1e293b;
+      border-top-color: #f6ad55;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error state ──────────────────────────────────────── */
+    .error-box {
+      background: #1a0f0f;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      font-size: 0.85rem;
+      padding: 16px 20px;
+      border-radius: 10px;
+    }
+
+    /* ═══════════════════════════════════════════════════════ */
+    /*  LEFT COLUMN — Headlines                               */
+    /* ═══════════════════════════════════════════════════════ */
+
+    #headlines-col { min-width: 0; }
+
+    .headline-item {
+      display: flex;
+      gap: 12px;
+      padding: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      cursor: default;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .headline-item:hover {
+      background: #1a2236;
+      border-color: #334155;
+    }
+
+    .headline-num {
+      flex-shrink: 0;
+      width: 24px; height: 24px;
+      background: #1e293b;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .headline-content { flex: 1; min-width: 0; }
+
+    .headline-source {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #f6ad55;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .headline-title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .headline-title a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .headline-title a:hover { color: #f8fafc; text-decoration: underline; }
+
+    .headline-time {
+      font-size: 0.65rem;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    /* ═══════════════════════════════════════════════════════ */
+    /*  RIGHT COLUMN — Claude Analysis                        */
+    /* ═══════════════════════════════════════════════════════ */
+
+    #analysis-col { min-width: 0; }
+
+    /* World Summary card */
+    .summary-card {
+      background: linear-gradient(135deg, #1a1230, #170f2e);
+      border: 1px solid #4c1d9530;
+      border-left: 3px solid #7c3aed;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .summary-card .card-eyebrow {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #7c3aed;
+      margin-bottom: 10px;
+    }
+
+    .summary-card p {
+      font-size: 1.1rem;
+      font-weight: 500;
+      line-height: 1.65;
+      color: #e2e8f0;
+    }
+
+    /* Top 3 Stories */
+    .stories-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .story-card {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      gap: 14px;
+    }
+
+    .story-rank {
+      flex-shrink: 0;
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .story-rank.rank-1 { background: #78350f22; color: #fcd34d; }
+    .story-rank.rank-2 { background: #1e3a5f22; color: #93c5fd; }
+    .story-rank.rank-3 { background: #14532d22; color: #86efac; }
+
+    .story-body { flex: 1; min-width: 0; }
+
+    .story-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .story-reason {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      line-height: 1.6;
+    }
+
+    /* Themes */
+    .themes-wrap {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .themes-wrap .card-eyebrow {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 14px;
+    }
+
+    .themes-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .theme-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: default;
+    }
+
+    /* Cycle through 4 distinct colours */
+    .theme-pill:nth-child(4n+1) { background: #1e3a5f33; color: #93c5fd; border: 1px solid #1d4ed833; }
+    .theme-pill:nth-child(4n+2) { background: #78350f33; color: #fcd34d; border: 1px solid #92400e33; }
+    .theme-pill:nth-child(4n+3) { background: #14532d33; color: #86efac; border: 1px solid #16653033; }
+    .theme-pill:nth-child(4n+4) { background: #4a1d9633; color: #c4b5fd; border: 1px solid #6d28d933; }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📰</div>
+      <h1>News <span>Analyser</span></h1>
+    </div>
+    <div class="header-meta">
+      <span id="today-date"></span>
+      <span class="claude-badge">✦ Powered by Claude</span>
+    </div>
+  </header>
+
+  <!-- ── Main grid ──────────────────────────────────────────── -->
+  <main>
+
+    <!-- LEFT — Headlines -->
+    <section id="headlines-col">
+      <div class="section-label">
+        <span class="dot" style="background:#f6ad55"></span>
+        Today's Headlines
+      </div>
+      <div id="headlines-list">
+        <div class="loading-wrap">
+          <div class="spinner-ring"></div>
+          <p>Fetching today's news…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT — Claude Analysis -->
+    <section id="analysis-col">
+      <div class="section-label">
+        <span class="dot" style="background:#7c3aed"></span>
+        Claude's Analysis
+      </div>
+      <div id="analysis-panel">
+        <div class="loading-wrap">
+          <div class="spinner-ring"></div>
+          <p>Claude is reading the headlines…</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ─────────────────────────────────────────────────────────────
+       News Analyser — Frontend JavaScript
+
+       1. Show today's date in the header
+       2. Call /api/analyse (our Flask backend)
+       3. Render headlines on the left
+       4. Render Claude's analysis on the right
+       ───────────────────────────────────────────────────────────── */
+
+    // ── 1. Date ──────────────────────────────────────────────────
+    document.getElementById('today-date').textContent =
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+
+    // ── 2. Escape HTML to prevent XSS ────────────────────────────
+    function esc(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ── 3. Time formatter ─────────────────────────────────────────
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const mins = Math.floor((Date.now() - new Date(iso)) / 60000);
+      if (mins < 60)   return `${mins}m ago`;
+      if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
+      return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    // ── 4. Render headlines ──────────────────────────────────────
+    function renderHeadlines(headlines) {
+      const wrap = document.getElementById('headlines-list');
+      wrap.innerHTML = headlines.map((h, i) => `
+        <div class="headline-item">
+          <div class="headline-num">${i + 1}</div>
+          <div class="headline-content">
+            <div class="headline-source">${esc(h.source)}</div>
+            <div class="headline-title">
+              <a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.title)}</a>
+            </div>
+            <div class="headline-time">${timeAgo(h.publishedAt)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ── 5. Render Claude's analysis ──────────────────────────────
+    function renderAnalysis(a) {
+      const wrap = document.getElementById('analysis-panel');
+
+      // World summary
+      const summaryHtml = `
+        <div class="summary-card">
+          <div class="card-eyebrow">🌍 World Today</div>
+          <p>${esc(a.world_summary)}</p>
+        </div>
+      `;
+
+      // Top 3 stories
+      const rankLabels = ['1', '2', '3'];
+      const storiesHtml = `
+        <div class="section-label" style="margin-top:4px">
+          <span class="dot" style="background:#fcd34d"></span>
+          Top 3 Most Important Stories
+        </div>
+        <div class="stories-grid">
+          ${(a.top_stories || []).slice(0, 3).map((s, i) => `
+            <div class="story-card">
+              <div class="story-rank rank-${i + 1}">${rankLabels[i]}</div>
+              <div class="story-body">
+                <div class="story-title">${esc(s.title)}</div>
+                <div class="story-reason">${esc(s.reason)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      // Key themes
+      const themesHtml = `
+        <div class="themes-wrap">
+          <div class="card-eyebrow">🏷 Key Themes of the Day</div>
+          <div class="themes-pills">
+            ${(a.key_themes || []).map(t => `
+              <span class="theme-pill">${esc(t)}</span>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      wrap.innerHTML = summaryHtml + storiesHtml + themesHtml;
+    }
+
+    // ── 6. Show error message ─────────────────────────────────────
+    function showError(containerId, msg) {
+      document.getElementById(containerId).innerHTML =
+        `<div class="error-box">⚠️ ${esc(msg)}</div>`;
+    }
+
+    // ── 7. Fetch everything and render ───────────────────────────
+    async function loadPage() {
+      try {
+        const res = await fetch('/api/analyse');
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || `Server error ${res.status}`);
+        }
+
+        const data = await res.json();
+
+        renderHeadlines(data.headlines);
+        renderAnalysis(data.analysis);
+
+      } catch (err) {
+        showError('headlines-list',  `Could not load news. (${err.message})`);
+        showError('analysis-panel', `Analysis unavailable. (${err.message})`);
+      }
+    }
+
+    // Kick it off
+    loadPage();
+  </script>
+
+</body>
+</html>
