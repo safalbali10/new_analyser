@@ -81,7 +81,7 @@ def analyse_with_claude(articles):
     )
 
     response = claude.messages.create(
-        model='claude-sonnet-4-20250514',
+        model='claude-sonnet-4-6',
         max_tokens=1024,
         # System prompt with cache_control — Anthropic caches this prefix
         # so we don't pay full input tokens on every call
